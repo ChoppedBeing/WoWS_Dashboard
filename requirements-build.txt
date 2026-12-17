@@ -1,0 +1,2 @@
+# exeビルド用（配布先では不要）。PyInstaller 7系は未検証のため6系に固定。
+pyinstaller>=6.0,<7.0

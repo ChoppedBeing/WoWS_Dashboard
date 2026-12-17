@@ -1,0 +1,439 @@
+/* 艦橋の計器盤テーマ（現行 Streamlit 版から踏襲） */
+:root {
+  --hull: #0b1219;
+  --plate: #101a24;
+  --plate-2: #14212e;
+  --steel-line: #263646;
+  --brass: #c2a15c;
+  --ink: #dbe4ec;
+  --ink-dim: #8fa3b5;
+  --signal: #5da88f;
+  --rust: #c05f3c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--hull);
+  color: var(--ink);
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  font-size: 14px;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+input,
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--hull);
+  border: 1px solid var(--steel-line);
+  border-radius: 4px;
+  padding: 5px 8px;
+}
+
+input:focus,
+select:focus {
+  outline: 1px solid var(--brass);
+  outline-offset: -1px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1px solid var(--steel-line);
+  border-radius: 4px;
+  background: var(--plate-2);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--brass);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn-primary {
+  border-color: var(--brass);
+  color: var(--brass);
+  font-weight: 600;
+}
+
+.btn-danger {
+  border-color: #8f3b34;
+  color: #e08a7a;
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: #b05048;
+}
+
+/* セグメント切替 */
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--steel-line);
+  border-radius: 5px;
+  overflow: hidden;
+  flex: none;
+}
+
+.seg button {
+  padding: 5px 12px;
+  background: var(--plate);
+  color: var(--ink-dim);
+  white-space: nowrap;
+  border-right: 1px solid var(--steel-line);
+}
+
+.seg button:last-child {
+  border-right: none;
+}
+
+.seg button:hover {
+  color: var(--ink);
+}
+
+.seg button.active {
+  background: var(--plate-2);
+  color: var(--brass);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--brass);
+}
+
+.muted {
+  color: var(--ink-dim);
+}
+
+.notice {
+  border: 1px solid var(--steel-line);
+  border-left: 3px solid var(--brass);
+  background: var(--plate);
+  border-radius: 4px;
+  padding: 12px 16px;
+  color: var(--ink);
+  line-height: 1.7;
+}
+
+.notice-error {
+  border-left-color: #b05048;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 14px 6px;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  border-left: 3px solid var(--brass);
+  padding-left: 8px;
+  white-space: nowrap;
+}
+
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 3px 6px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+thead th {
+  color: var(--ink-dim);
+  font-weight: 600;
+  border-bottom: 1px solid var(--steel-line);
+  background: var(--plate);
+}
+
+tbody tr:nth-child(even) {
+  background: rgba(20, 33, 46, 0.45);
+}
+
+tbody td {
+  border-bottom: 1px solid rgba(38, 54, 70, 0.5);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--steel-line);
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---- 全画面移行で追加した共通部品（紺/真鍮テーマ踏襲） ---- */
+
+.card {
+  border: 1px solid var(--steel-line);
+  border-radius: 5px;
+  background: var(--plate);
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+
+.section-title {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  border-left: 3px solid var(--brass);
+  padding-left: 7px;
+}
+
+.caption-note {
+  margin: 6px 0;
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.caption-note strong {
+  color: var(--ink);
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.metric {
+  border: 1px solid var(--steel-line);
+  border-top: 2px solid var(--brass);
+  border-radius: 5px;
+  background: var(--plate);
+  padding: 8px 12px;
+  min-width: 0;
+}
+
+.metric-label {
+  color: var(--ink-dim);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metric-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.metric-sub {
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* チップフィルタ（無選択＝全部、選択時は真鍮塗り） */
+.chip-filter {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.chip-filter-label {
+  flex: none;
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  padding-top: 4px;
+  white-space: nowrap;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip {
+  padding: 3px 11px;
+  border: 1px solid var(--steel-line);
+  border-radius: 999px;
+  background: var(--plate);
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.chip:hover {
+  color: var(--ink);
+  border-color: var(--brass);
+}
+
+.chip.selected {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: #141a21;
+  font-weight: 700;
+}
+
+/* スライダー付きフィルタ */
+.slider-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  color: var(--ink-dim);
+  font-size: 12.5px;
+}
+
+.slider-field input[type='range'] {
+  width: 220px;
+  accent-color: var(--brass);
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.slider-value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  min-width: 64px;
+}
+
+/* データ表 */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--steel-line);
+  border-radius: 4px;
+  background: #0d1721;
+}
+
+table.data-table {
+  width: 100%;
+  font-size: 13px;
+}
+
+table.data-table th,
+table.data-table td {
+  padding: 4px 9px;
+}
+
+table.data-table .left {
+  text-align: left;
+}
+
+table.data-table .center {
+  text-align: center;
+}
+
+table.data-table tbody tr:hover {
+  background: rgba(194, 161, 92, 0.08);
+}
+
+.empty-note {
+  border: 1px solid var(--steel-line);
+  border-left: 3px solid var(--brass);
+  background: var(--plate);
+  border-radius: 4px;
+  padding: 10px 14px;
+  line-height: 1.7;
+  margin: 8px 0;
+}
+
+.msg-ok {
+  color: var(--signal);
+  line-height: 1.65;
+  margin: 8px 0;
+}
+
+.msg-warn {
+  color: #d3b06a;
+  line-height: 1.65;
+  margin: 8px 0;
+}
+
+.msg-error {
+  color: #e08a7a;
+  line-height: 1.65;
+  margin: 8px 0;
+}
+
+.chart-box {
+  max-width: 720px;
+  border: 1px solid var(--steel-line);
+  border-radius: 4px;
+  background: #0d1721;
+  padding: 6px 8px 2px;
+  overflow-x: auto;
+}
+
+.chart-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 2px 2px 4px;
+}
+
+.chart-box svg { display: block; width: 100%; height: auto; max-height: 380px; }
+.trend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.trend-grid .chart-box { max-width: none; }
+@media (max-width: 1180px) { .trend-grid { grid-template-columns: 1fr; } }
+@media (min-width: 1700px) {
+  .two-col { gap: 16px; }
+  .metric-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .card { padding: 12px 16px 14px; }
+}
