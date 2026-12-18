@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, setContext } from 'svelte';
+  import CustomizePage from './components/CustomizePage.svelte';
   import PlayerPanel from './components/PlayerPanel.svelte';
   import Toolbar from './components/Toolbar.svelte';
   import XvmPanel from './components/XvmPanel.svelte';
@@ -11,32 +12,78 @@
     putSettings,
     shutdownServer,
   } from './lib/api';
-  import { defaultColumnVisibility, type ColumnVisibility } from './lib/columns';
+  import {
+    defaultColumnGroups,
+    defaultColumnVisibility,
+    normalizeColumnOrder,
+    normalizeColumnGroups,
+    normalizeColumnVisibility,
+    type ColumnGroups,
+    type ColumnVisibility,
+    type XvmColumnKey,
+  } from './lib/columns';
   import { DEFAULT_COMBAT_POWER, normalizeCombatPower } from './lib/combatPower';
-  import type { LayoutMode, PlayerData, PlayerPage, Settings, XvmData } from './lib/types';
+  import {
+    COLOR_THRESHOLD_CONTEXT,
+    DEFAULT_COLOR_THRESHOLDS,
+    normalizeColorThresholds,
+    type ColorThresholds,
+  } from './lib/format';
+  import type {
+    LayoutMode,
+    PanelOrientation,
+    PlayerData,
+    PlayerPage,
+    Settings,
+    XvmData,
+  } from './lib/types';
 
   const STORAGE_KEY = 'wows-dashboard-v2-ui';
 
   interface PersistedUi {
+    layoutVersion?: number;
     layout?: LayoutMode;
+    orientation?: PanelOrientation;
     ratio?: number;
     autoRefresh?: boolean;
     xvmTab?: 'match' | 'records';
     playerPage?: PlayerPage;
     playerMode?: string;
+    columnOrder?: XvmColumnKey[];
+    columnGroups?: ColumnGroups;
     visibility?: ColumnVisibility;
+    colorThresholds?: ColorThresholds;
   }
 
   function loadPersisted(): PersistedUi {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as PersistedUi) : {};
+      if (!raw) return {};
+      const parsed: unknown = JSON.parse(raw);
+      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+        ? (parsed as PersistedUi)
+        : {};
     } catch {
       return {};
     }
   }
 
   const persisted = loadPersisted();
+  const initialLayout: LayoutMode =
+    persisted.layoutVersion === 3 &&
+    (persisted.layout === 'xvm' || persisted.layout === 'player')
+      ? persisted.layout
+      : persisted.layout === 'xvm'
+        ? 'xvm'
+        : 'split';
+  const initialOrientation: PanelOrientation =
+    persisted.layoutVersion === 3 && persisted.orientation === 'horizontal'
+      ? 'horizontal'
+      : 'vertical';
+  const colorSettings = $state({
+    current: normalizeColorThresholds(persisted.colorThresholds),
+  });
+  setContext(COLOR_THRESHOLD_CONTEXT, colorSettings);
 
   const defaultSettings: Settings = {
     application_id: '',
@@ -54,19 +101,19 @@
   };
 
   let settings = $state<Settings>({ ...defaultSettings });
-  let layout = $state<LayoutMode>(persisted.layout ?? 'split');
-  // XVM部の高さ比率(%)。localStorage優先、なければ settings.xvm_height_ratio を初期値に使う
-  let ratio = $state<number>(persisted.ratio ?? 55);
-  let ratioFromLocal = persisted.ratio != null;
+  let layout = $state<LayoutMode>(initialLayout);
+  let orientation = $state<PanelOrientation>(initialOrientation);
+  let ratio = $state(normalizeRatio(persisted.ratio));
+  let ratioFromLocal = typeof persisted.ratio === 'number' && Number.isFinite(persisted.ratio);
   let autoRefresh = $state(persisted.autoRefresh ?? true);
   let xvmTab = $state<'match' | 'records'>(persisted.xvmTab ?? 'match');
   let playerPage = $state<PlayerPage>(persisted.playerPage ?? 'overview');
   let playerMode = $state(persisted.playerMode ?? 'pvp');
-  let visibility = $state<ColumnVisibility>({
-    ...defaultColumnVisibility(),
-    ...(persisted.visibility ?? {}),
-  });
+  let visibility = $state<ColumnVisibility>(normalizeColumnVisibility(persisted.visibility));
+  let columnOrder = $state<XvmColumnKey[]>(normalizeColumnOrder(persisted.columnOrder));
+  let columnGroups = $state<ColumnGroups>(normalizeColumnGroups(persisted.columnGroups));
   let fontSize = $state(13);
+  let customizing = $state(false);
 
   let xvmData = $state<XvmData | null>(null);
   let xvmLoading = $state(false);
@@ -78,7 +125,6 @@
   let currentNickname = $state('');
 
   let shutdownDone = $state(false);
-  let splitContainer: HTMLElement | undefined = $state();
   // 画面隅のバージョン表示（/api/health）
   let versionLabel = $state('');
   // 「再取得」押下の通知。各ページはこれを見て refresh=1 で取り直す
@@ -87,13 +133,18 @@
   // UI状態をlocalStorageへ保存（再起動後も維持）
   $effect(() => {
     const ui: PersistedUi = {
+      layoutVersion: 3,
       layout,
+      orientation,
       ratio,
       autoRefresh,
       xvmTab,
       playerPage,
       playerMode,
+      columnOrder,
+      columnGroups,
       visibility,
+      colorThresholds: colorSettings.current,
     };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(ui));
@@ -102,9 +153,9 @@
     }
   });
 
-  // 自動更新: ONの間 3秒ポーリング（個人戦績のみ表示中は止める）
+  // 自動更新: ONの間 3秒ポーリング（個人戦績のみ／カスタマイズ表示中は止める）
   $effect(() => {
-    if (!autoRefresh || layout === 'player' || shutdownDone) return;
+    if (!autoRefresh || layout === 'player' || shutdownDone || customizing) return;
     const timer = setInterval(() => {
       void fetchXvm(false, true);
     }, 3000);
@@ -246,31 +297,32 @@
     return `${version} ・ ビルド ${m[1]}/${m[2]}/${m[3]} ${m[4]}:${m[5]}`;
   }
 
+  function resetCustomization() {
+    layout = 'split';
+    orientation = 'vertical';
+    changeRatio(55);
+    visibility = defaultColumnVisibility();
+    columnOrder = normalizeColumnOrder(null);
+    columnGroups = defaultColumnGroups();
+    changeColorThresholds(DEFAULT_COLOR_THRESHOLDS);
+  }
+
   function clampRatio(value: number): number {
     return Math.min(85, Math.max(15, value));
   }
 
-  /** settings の比率は 0〜1 でも % でも受けられるようにする */
-  function normalizeRatio(value: number | undefined): number | null {
-    if (value == null || Number.isNaN(value) || value <= 0) return null;
+  function normalizeRatio(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 55;
     return clampRatio(value <= 1 ? value * 100 : value);
   }
 
-  // スプリッタードラッグ
-  let dragging = $state(false);
-  function onSplitterPointerDown(e: PointerEvent) {
-    dragging = true;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    e.preventDefault();
+  function changeRatio(value: number) {
+    ratio = clampRatio(value);
+    ratioFromLocal = true;
   }
-  function onSplitterPointerMove(e: PointerEvent) {
-    if (!dragging || !splitContainer) return;
-    const rect = splitContainer.getBoundingClientRect();
-    if (rect.height <= 0) return;
-    ratio = clampRatio(((e.clientY - rect.top) / rect.height) * 100);
-  }
-  function onSplitterPointerUp() {
-    dragging = false;
+
+  function changeColorThresholds(value: ColorThresholds) {
+    colorSettings.current = normalizeColorThresholds(value);
   }
 
   onMount(async () => {
@@ -292,8 +344,7 @@
         fontSize = Math.min(16, Math.max(11, settings.xvm_font_size));
       }
       if (!ratioFromLocal) {
-        const fromSettings = normalizeRatio(settings.xvm_height_ratio);
-        if (fromSettings != null) ratio = fromSettings;
+        ratio = normalizeRatio(settings.xvm_height_ratio);
       }
       currentNickname = settings.last_nickname ?? '';
     } catch {
@@ -309,11 +360,16 @@
 <div class="app">
   <Toolbar
     {layout}
+    {orientation}
     {ratio}
+    {customizing}
+    colorThresholds={colorSettings.current}
     {settings}
     {versionLabel}
     onLayoutChange={(l) => (layout = l)}
-    onRatioChange={(r) => (ratio = clampRatio(r))}
+    onRatioChange={changeRatio}
+    onColorThresholdsChange={changeColorThresholds}
+    onCustomizeToggle={() => (customizing = !customizing)}
     onSaveSettings={saveSettings}
     onShutdown={shutdown}
   />
@@ -327,13 +383,33 @@
         </p>
       </div>
     </div>
+  {:else if customizing}
+    <main class="customize-main">
+      <CustomizePage
+        {layout}
+        {orientation}
+        {ratio}
+        {visibility}
+        {columnOrder}
+        {columnGroups}
+        onLayoutChange={(value) => (layout = value)}
+        onOrientationChange={(value) => (orientation = value)}
+        onRatioChange={changeRatio}
+        onVisibilityChange={(value) => (visibility = value)}
+        onColumnOrderChange={(value) => (columnOrder = normalizeColumnOrder(value))}
+        onColumnGroupChange={(key, group) =>
+          (columnGroups = { ...columnGroups, [key]: group })}
+        onReset={resetCustomization}
+      />
+    </main>
   {:else}
-    <main class="split-container" bind:this={splitContainer}>
+    <main
+      class="split-container"
+      class:horizontal-layout={layout === 'split' && orientation === 'horizontal'}
+      style={`--xvm-share:${ratio}%`}
+    >
       {#if layout !== 'player'}
-        <div
-          class="pane"
-          style={layout === 'split' ? `height: calc(${ratio}% - 5px);` : 'flex: 1;'}
-        >
+        <div class="pane xvm-pane">
           <XvmPanel
             data={xvmData}
             loading={xvmLoading}
@@ -341,6 +417,8 @@
             {autoRefresh}
             tab={xvmTab}
             {visibility}
+            {columnOrder}
+            {columnGroups}
             {fontSize}
             combatPower={settings.combat_power}
             onAutoRefreshChange={(on) => (autoRefresh = on)}
@@ -353,25 +431,8 @@
         </div>
       {/if}
 
-      {#if layout === 'split'}
-        <div
-          class="splitter"
-          class:dragging
-          role="separator"
-          aria-orientation="horizontal"
-          aria-label="上下分割比率の調整"
-          title="ドラッグで上下の比率を調整"
-          onpointerdown={onSplitterPointerDown}
-          onpointermove={onSplitterPointerMove}
-          onpointerup={onSplitterPointerUp}
-          onpointercancel={onSplitterPointerUp}
-        >
-          <span class="splitter-grip"></span>
-        </div>
-      {/if}
-
       {#if layout !== 'xvm'}
-        <div class="pane player-pane" style="flex: 1;">
+        <div class="pane player-pane">
           {#if playerLoading}
             <div class="player-loading-overlay" role="status" aria-label="個人戦績を取得中">
               <div class="loading-spinner"></div>
@@ -406,23 +467,39 @@
   .app {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    min-height: 100vh;
   }
 
   .split-container {
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
+    gap: 12px;
+    padding: 10px 12px 24px;
+  }
+
+  .split-container.horizontal-layout {
+    display: grid;
+    grid-template-columns:
+      minmax(0, var(--xvm-share, 55%))
+      minmax(0, calc(100% - var(--xvm-share, 55%) - 12px));
+    align-items: start;
   }
 
   .pane {
-    min-height: 0;
-    overflow: hidden;
+    min-width: 0;
+    overflow: visible;
+    container-type: inline-size;
+    container-name: dashboard-pane;
   }
 
   .player-pane {
     position: relative;
+  }
+
+  .customize-main {
+    flex: 1 0 auto;
+    min-width: 0;
   }
 
   /* プレイヤー切替時の取得中表示。下画面だけ暗くして操作を受け付けない */
@@ -456,35 +533,10 @@
     }
   }
 
-  .splitter {
-    flex: none;
-    height: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: row-resize;
-    background: var(--plate);
-    border-top: 1px solid var(--steel-line);
-    border-bottom: 1px solid var(--steel-line);
-    touch-action: none;
-    user-select: none;
-  }
-
-  .splitter:hover,
-  .splitter.dragging {
-    background: var(--plate-2);
-  }
-
-  .splitter-grip {
-    width: 64px;
-    height: 3px;
-    border-radius: 2px;
-    background: var(--steel-line);
-  }
-
-  .splitter:hover .splitter-grip,
-  .splitter.dragging .splitter-grip {
-    background: var(--brass);
+  @media (max-width: 1000px) {
+    .split-container.horizontal-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .shutdown-overlay {

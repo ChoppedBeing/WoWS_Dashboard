@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getCorrelation } from '../../lib/api';
   import { linearScale, niceTicks, paddedDomain, tickLabel } from '../../lib/charts';
-  import { fmt2, fmtInt, fmtPct1, prColorStyle } from '../../lib/format';
+  import { fmt2, fmtInt, fmtPct1, getColorThresholdContext, prColorStyle } from '../../lib/format';
   import { PageLoader } from '../../lib/pageLoader.svelte';
   import type { CorrelationData, CorrelationPoint, QuadrantKey } from '../../lib/types';
   import ChipFilter from '../ChipFilter.svelte';
@@ -14,6 +14,7 @@
     refreshNonce: number;
   }
   let { nickname, mode, modeLabel, refreshNonce }: Props = $props();
+  const colorSettings = getColorThresholdContext();
 
   // 初期nonceの保持が目的（再取得判定用）
   // svelte-ignore state_referenced_locally
@@ -506,7 +507,7 @@
                 <td>{fmtInt(q.count)}</td>
                 <td>{fmtInt(q.battles)}</td>
                 <td>{fmtPct1(q.win_rate)}</td>
-                <td style={q.pr != null ? prColorStyle(q.pr) : ''}>{fmtInt(q.pr)}</td>
+                <td style={q.pr != null ? prColorStyle(q.pr, colorSettings.current) : ''}>{fmtInt(q.pr)}</td>
               </tr>
             {/each}
           </tbody>
@@ -550,7 +551,7 @@
                   <td class="left">{ship.ship_type}</td>
                   <td>{fmtInt(ship.battles)}</td>
                   <td>{fmtPct1(ship.win_rate)}</td>
-                  <td style={prColorStyle(ship.pr)}>{fmtInt(ship.pr)}</td>
+                  <td style={prColorStyle(ship.pr, colorSettings.current)}>{fmtInt(ship.pr)}</td>
                   <td>{fmtInt(ship.avg_dmg)}</td>
                 </tr>
               {/each}

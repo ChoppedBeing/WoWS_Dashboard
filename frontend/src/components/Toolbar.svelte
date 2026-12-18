@@ -1,25 +1,47 @@
 <script lang="ts">
-  import type { CombatPowerSettings, LayoutMode, Settings } from '../lib/types';
+  import type {
+    CombatPowerSettings,
+    LayoutMode,
+    PanelOrientation,
+    Settings,
+  } from '../lib/types';
   import { DEFAULT_COMBAT_POWER, normalizeCombatPower } from '../lib/combatPower';
+  import {
+    DEFAULT_COLOR_THRESHOLDS,
+    PR_THRESHOLD_LABELS,
+    WR_THRESHOLD_LABELS,
+    normalizeColorThresholds,
+    type ColorThresholds,
+  } from '../lib/format';
 
   interface Props {
     layout: LayoutMode;
+    orientation: PanelOrientation;
     ratio: number;
+    customizing: boolean;
     settings: Settings;
+    colorThresholds: ColorThresholds;
     /** 画面隅の小さなバージョン表示（/api/health 由来） */
     versionLabel: string;
     onLayoutChange: (layout: LayoutMode) => void;
     onRatioChange: (ratio: number) => void;
+    onColorThresholdsChange: (thresholds: ColorThresholds) => void;
+    onCustomizeToggle: () => void;
     onSaveSettings: (partial: Partial<Settings>) => Promise<void>;
     onShutdown: () => Promise<void>;
   }
   let {
     layout,
+    orientation,
     ratio,
+    customizing,
     settings,
+    colorThresholds,
     versionLabel,
     onLayoutChange,
     onRatioChange,
+    onColorThresholdsChange,
+    onCustomizeToggle,
     onSaveSettings,
     onShutdown,
   }: Props = $props();
@@ -35,22 +57,24 @@
   let formDemo = $state(false);
   let formAutoSave = $state(false);
   let formPower = $state<CombatPowerSettings>({ ...DEFAULT_COMBAT_POWER });
+  let formColorThresholds = $state<ColorThresholds>(normalizeColorThresholds(DEFAULT_COLOR_THRESHOLDS));
   let saving = $state(false);
   let saveError = $state('');
   let savedNote = $state('');
+  let colorSavedNote = $state('');
   let confirmShutdown = $state(false);
   let shuttingDown = $state(false);
 
   const layouts: { key: LayoutMode; label: string }[] = [
-    { key: 'split', label: '上下分割' },
+    { key: 'split', label: 'XVM＋個人戦績' },
     { key: 'xvm', label: 'XVMのみ' },
     { key: 'player', label: '個人戦績のみ' },
   ];
 
-  const presets: { label: string; ratio: number }[] = [
-    { label: 'XVM優先 70%', ratio: 70 },
+  const ratioPresets: { label: string; ratio: number }[] = [
+    { label: 'XVM 70%', ratio: 70 },
     { label: '均等 50%', ratio: 50 },
-    { label: 'トラッキング優先 30%', ratio: 30 },
+    { label: '個人戦績 70%', ratio: 30 },
   ];
 
   function togglePopover(name: 'settings') {
@@ -61,6 +85,7 @@
     openPopover = name;
     confirmShutdown = false;
     savedNote = '';
+    colorSavedNote = '';
     saveError = '';
     if (name === 'settings') {
       formAppId = settings.application_id ?? '';
@@ -70,6 +95,7 @@
       formDemo = settings.demo_mode ?? false;
       formAutoSave = settings.auto_save_snapshot_on_fetch ?? false;
       formPower = normalizeCombatPower(settings.combat_power);
+      formColorThresholds = normalizeColorThresholds(colorThresholds);
     }
   }
 
@@ -113,6 +139,12 @@
     }
   }
 
+  function saveColorThresholds() {
+    formColorThresholds = normalizeColorThresholds(formColorThresholds);
+    onColorThresholdsChange(formColorThresholds);
+    colorSavedNote = '色分け基準を保存しました';
+  }
+
   async function doShutdown() {
     if (shuttingDown) return;
     shuttingDown = true;
@@ -131,18 +163,31 @@
 <header class="toolbar">
   <span class="app-title">WoWs ダッシュボード</span>
 
-  <div class="seg" role="group" aria-label="レイアウト切替">
-    {#each layouts as l (l.key)}
-      <button class:active={layout === l.key} onclick={() => onLayoutChange(l.key)}>{l.label}</button>
-    {/each}
-  </div>
+  <button
+    type="button"
+    class="btn"
+    class:btn-primary={customizing}
+    aria-pressed={customizing}
+    onclick={onCustomizeToggle}
+  >
+    {customizing ? 'ダッシュボード' : 'UI設定'}
+  </button>
 
-  {#if layout === 'split'}
-    <div class="seg presets" role="group" aria-label="分割比率プリセット">
-      {#each presets as p (p.ratio)}
-        <button class:active={Math.round(ratio) === p.ratio} onclick={() => onRatioChange(p.ratio)}>
-          {p.label}
-        </button>
+  {#if !customizing}
+    <div class="seg" role="group" aria-label="レイアウト切替">
+      {#each layouts as l (l.key)}
+        <button class:active={layout === l.key} onclick={() => onLayoutChange(l.key)}>{l.label}</button>
+      {/each}
+    </div>
+  {/if}
+
+  {#if !customizing && layout === 'split' && orientation === 'horizontal'}
+    <div class="seg presets" role="group" aria-label="XVMと個人戦績の幅比率">
+      {#each ratioPresets as preset (preset.ratio)}
+        <button
+          class:active={Math.round(ratio) === preset.ratio}
+          onclick={() => onRatioChange(preset.ratio)}
+        >{preset.label}</button>
       {/each}
     </div>
   {/if}
@@ -239,6 +284,48 @@
           <input type="checkbox" bind:checked={formPower.show_team_avg_power} />
           チーム平均戦闘力を表示する
         </label>
+        <div class="popover-title power-title">色分け基準</div>
+        <p class="field-note">
+          勝率とPRの色が切り替わる境界値です。数値は保存時に昇順へ整えます。
+        </p>
+        <div class="threshold-heading">勝率 (%)</div>
+        <div class="threshold-grid">
+          {#each WR_THRESHOLD_LABELS as label, i (label)}
+            <label class="threshold-field">
+              <span>{label}</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.1"
+                bind:value={formColorThresholds.wr[i]}
+              />
+            </label>
+          {/each}
+        </div>
+        <div class="threshold-heading">PR</div>
+        <div class="threshold-grid">
+          {#each PR_THRESHOLD_LABELS as label, i (label)}
+            <label class="threshold-field">
+              <span>{label}</span>
+              <input
+                type="number"
+                min="0"
+                max="10000"
+                step="50"
+                bind:value={formColorThresholds.pr[i]}
+              />
+            </label>
+          {/each}
+        </div>
+        {#if colorSavedNote}
+          <p class="saved-text">{colorSavedNote}</p>
+        {/if}
+        <div class="settings-actions color-actions">
+          <button type="button" class="btn btn-primary" onclick={saveColorThresholds}>
+            色分け基準を保存
+          </button>
+        </div>
         <p class="field-note">
           個人戦績を取得したタイミングで、プレイヤーごとに1日1回まで自動保存します。あわせてアプリ終了時にも保存を試みますが、ブラウザを閉じた瞬間は検知できないため保証はできません。
         </p>
@@ -287,15 +374,16 @@
 
 <style>
   .toolbar {
-    position: relative;
+    position: sticky;
+    top: 0;
     display: flex;
     align-items: center;
     gap: 12px;
-    height: 46px;
+    min-height: 46px;
     padding: 0 14px;
     background: var(--plate);
     border-bottom: 1px solid var(--steel-line);
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     /* ポップオーバーがはみ出せるよう overflow は付けない */
     z-index: 30;
   }
@@ -305,11 +393,6 @@
     letter-spacing: 0.06em;
     color: var(--brass);
     white-space: nowrap;
-  }
-
-  .presets button {
-    padding: 5px 9px;
-    font-size: 12.5px;
   }
 
   .spacer {
@@ -356,6 +439,11 @@
 
   .settings-popover {
     width: 400px;
+  }
+
+  .presets button {
+    padding: 5px 9px;
+    font-size: 12.5px;
   }
 
   .power-title {
@@ -418,6 +506,38 @@
     padding-top: 12px;
   }
 
+  .threshold-heading {
+    margin: 10px 0 4px;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .threshold-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+    margin-bottom: 8px;
+  }
+
+  .threshold-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 78px;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-dim);
+    font-size: 11.5px;
+  }
+
+  .threshold-field input {
+    width: 78px;
+    margin: 0;
+  }
+
+  .color-actions {
+    margin-bottom: 12px;
+  }
+
 
 
   .confirm-text {
@@ -458,4 +578,16 @@
   .toolbar-shutdown { flex: none; padding: 5px 14px; font-weight: 600; }
   .modal-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(4,8,12,.68); display: flex; align-items: center; justify-content: center; padding: 20px; }
   .modal { width: 380px; max-width: calc(100vw - 32px); background: var(--plate-2); border: 1px solid var(--steel-line); border-top: 2px solid #b05048; border-radius: 6px; box-shadow: 0 16px 40px rgba(0,0,0,.6); padding: 18px; }
+
+  @media (max-width: 1000px) {
+    .toolbar {
+      gap: 8px;
+      padding: 6px 10px;
+    }
+
+    .spacer,
+    .version-label {
+      display: none;
+    }
+  }
 </style>

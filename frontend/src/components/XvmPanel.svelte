@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { XVM_COLUMNS, type ColumnVisibility } from '../lib/columns';
+  import {
+    XVM_COLUMNS,
+    type ColumnGroups,
+    type ColumnVisibility,
+    type XvmColumnKey,
+  } from '../lib/columns';
   import type { CombatPowerSettings, XvmData } from '../lib/types';
   import TeamTable from './TeamTable.svelte';
   import XvmRecords from './XvmRecords.svelte';
@@ -12,6 +17,8 @@
     autoRefresh: boolean;
     tab: 'match' | 'records';
     visibility: ColumnVisibility;
+    columnOrder: XvmColumnKey[];
+    columnGroups: ColumnGroups;
     fontSize: number;
     combatPower: CombatPowerSettings;
     onAutoRefreshChange: (on: boolean) => void;
@@ -28,6 +35,8 @@
     autoRefresh,
     tab,
     visibility,
+    columnOrder,
+    columnGroups,
     fontSize,
     combatPower,
     onAutoRefreshChange,
@@ -39,10 +48,14 @@
   }: Props = $props();
 
   let customizeOpen = $state(false);
+  let visibleColumnCount = $derived(
+    XVM_COLUMNS.filter((column) => visibility[column.key]).length,
+  );
   let allyAvgPower = $derived(teamAvgCombatPower(data?.ally ?? [], combatPower));
   let enemyAvgPower = $derived(teamAvgCombatPower(data?.enemy ?? [], combatPower));
 
-  function toggleColumn(key: string, checked: boolean) {
+  function toggleColumn(key: XvmColumnKey, checked: boolean) {
+    if (!checked && visibleColumnCount <= 1) return;
     onVisibilityChange({ ...visibility, [key]: checked });
   }
 
@@ -106,6 +119,7 @@
               <input
                 type="checkbox"
                 checked={visibility[col.key]}
+                disabled={visibility[col.key] && visibleColumnCount <= 1}
                 onchange={(e) => toggleColumn(col.key, e.currentTarget.checked)}
               />
               {col.label}
@@ -177,6 +191,8 @@
           otherAvgWr={data.enemy_avg_wr}
           composition={data.ally_composition}
           {visibility}
+          {columnOrder}
+          {columnGroups}
           {fontSize}
           {combatPower}
           otherAvgPower={enemyAvgPower}
@@ -189,6 +205,8 @@
           otherAvgWr={data.ally_avg_wr}
           composition={data.enemy_composition}
           {visibility}
+          {columnOrder}
+          {columnGroups}
           {fontSize}
           {combatPower}
           otherAvgPower={allyAvgPower}
@@ -203,8 +221,7 @@
   .panel {
     display: flex;
     flex-direction: column;
-    height: 100%;
-    min-height: 0;
+    min-width: 0;
   }
 
   /* 「読込中…」に切り替わっても幅が変わらず、隣のタブがずれないように */
@@ -295,9 +312,8 @@
   }
 
   .panel-body {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
+    flex: none;
+    overflow: visible;
     padding: 8px 14px 14px;
   }
 
@@ -347,6 +363,12 @@
   }
 
   @media (max-width: 1080px) {
+    .teams {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @container dashboard-pane (max-width: 1080px) {
     .teams {
       grid-template-columns: 1fr;
     }

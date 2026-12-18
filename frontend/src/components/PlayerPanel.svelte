@@ -6,6 +6,7 @@
     fmtPct1,
     fmtSigned1,
     fmtSignedInt,
+    getColorThresholdContext,
     prColorStyle,
     wrColorStyle,
   } from '../lib/format';
@@ -61,6 +62,7 @@
     favorites,
     onFavoritesChange,
   }: Props = $props();
+  const colorSettings = getColorThresholdContext();
 
   const modes: { key: string; label: string }[] = [
     { key: 'pvp', label: '総合 (ランダム戦)' },
@@ -295,13 +297,13 @@
         </div>
         <div class="kpi">
           <div class="kpi-label">勝率</div>
-          <div class="kpi-value" style={wrColorStyle(data.kpi.win_rate)}>
+          <div class="kpi-value" style={wrColorStyle(data.kpi.win_rate, colorSettings.current)}>
             {fmtPct1(data.kpi.win_rate)}
           </div>
         </div>
         <div class="kpi">
           <div class="kpi-label">総合PR</div>
-          <div class="kpi-value pr-value" style={prColorStyle(data.kpi.pr)}>
+          <div class="kpi-value pr-value" style={prColorStyle(data.kpi.pr, colorSettings.current)}>
             {fmtInt(data.kpi.pr)}
           </div>
           {#if data.kpi.pr_rank}
@@ -350,8 +352,7 @@
   .panel {
     display: flex;
     flex-direction: column;
-    height: 100%;
-    min-height: 0;
+    min-width: 0;
   }
 
   .fav-star {
@@ -500,9 +501,8 @@
   }
 
   .panel-body {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
+    flex: none;
+    overflow: visible;
     padding: 10px 14px 14px;
   }
 
@@ -595,6 +595,26 @@
 
     .perf-col {
       align-items: center;
+    }
+  }
+
+  @container dashboard-pane (max-width: 1200px) {
+    .kpi-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .perf-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .perf-col {
+      align-items: center;
+    }
+  }
+
+  @container dashboard-pane (max-width: 640px) {
+    .kpi-grid {
+      grid-template-columns: repeat(2, 1fr);
     }
   }
 </style>

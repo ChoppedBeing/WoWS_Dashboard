@@ -29,7 +29,8 @@ npm run check   # svelte-check による型チェック
 - `GET api/xvm?refresh=0`
 - `POST api/shutdown`
 
-UI状態（レイアウト・分割比率・表示項目・自動更新・タブ・表示モード）は
-localStorage（キー `wows-dashboard-v2-ui`）に保存する。
-XVM文字サイズは settings に保存し、分割比率の初期値は
-`settings.xvm_height_ratio`（0〜1 でも % でも可）を使う。
+UI設定（表示レイアウト・パネル方向と比率・XVM列の表示、順序、グループ・自動更新・タブ・表示モード・色分け基準）は
+localStorage（キー `wows-dashboard-v2-ui`）に保存する。列はドラッグ＆ドロップまたは上下ボタンで並べ替えられる。
+両方表示の初期配置はXVMを全幅で上に、個人戦績をその下に置き、画面全体をスクロールする。
+「UI設定」から左右配置とXVM幅を変更でき、XVM文字サイズは settings に保存する。
+左右配置の初期比率は `settings.xvm_height_ratio`（0〜1 または %）を使う。

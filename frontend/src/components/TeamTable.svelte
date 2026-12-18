@@ -1,6 +1,23 @@
 <script lang="ts">
-  import { XVM_COLUMNS, type ColumnVisibility, type XvmColumn } from '../lib/columns';
-  import { fmt1, fmt2, fmtComposition, fmtInt, fmtPct1, prColorStyle, wrColorStyle } from '../lib/format';
+  import {
+    COLUMN_GROUPS,
+    XVM_COLUMNS,
+    type ColumnGroups,
+    type ColumnGroupKey,
+    type ColumnVisibility,
+    type XvmColumn,
+    type XvmColumnKey,
+  } from '../lib/columns';
+  import {
+    fmt1,
+    fmt2,
+    fmtComposition,
+    fmtInt,
+    fmtPct1,
+    getColorThresholdContext,
+    prColorStyle,
+    wrColorStyle,
+  } from '../lib/format';
   import type { CombatPowerSettings, Num, XvmRow } from '../lib/types';
   import { combatPower, combatPowerStyle, teamAvgCombatPower } from '../lib/combatPower';
   import ShipTypeIcon from './ShipTypeIcon.svelte';
@@ -12,19 +29,50 @@
     otherAvgWr: Num;
     composition: unknown;
     visibility: ColumnVisibility;
+    columnOrder: XvmColumnKey[];
+    columnGroups: ColumnGroups;
     fontSize: number;
     combatPower: CombatPowerSettings;
     otherAvgPower: Num;
     onPlayerClick: (nickname: string) => void;
   }
-  let { team, rows, avgWr, otherAvgWr, composition, visibility, fontSize, combatPower: powerCfg, otherAvgPower, onPlayerClick }: Props =
+  let { team, rows, avgWr, otherAvgWr, composition, visibility, columnOrder, columnGroups, fontSize, combatPower: powerCfg, otherAvgPower, onPlayerClick }: Props =
     $props();
+  const colorSettings = getColorThresholdContext();
 
-  let visibleCols = $derived(XVM_COLUMNS.filter((c) => visibility[c.key]));
-  let powerCols = $derived(visibleCols.filter((c) => c.group === 'power'));
-  let shipCols = $derived(visibleCols.filter((c) => c.group === 'ship'));
-  let overallCols = $derived(visibleCols.filter((c) => c.group === 'overall'));
+  let visibleCols = $derived(
+    columnOrder
+      .map((key) => XVM_COLUMNS.find((column) => column.key === key))
+      .filter(
+        (column): column is (typeof XVM_COLUMNS)[number] =>
+          column != null && visibility[column.key],
+      ),
+  );
   let compText = $derived(fmtComposition(composition));
+  let avgPr = $derived.by(() => {
+    const values = rows
+      .map((row) => row.overall_pr)
+      .filter((value): value is number => value != null && Number.isFinite(value));
+    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  });
+  let groupRuns = $derived.by(() => {
+    const runs: { key: string; group: ColumnGroupKey; label: string; count: number }[] = [];
+    for (const column of visibleCols) {
+      const group = columnGroups[column.key];
+      const previous = runs[runs.length - 1];
+      if (previous?.group === group) {
+        previous.count += 1;
+      } else {
+        runs.push({
+          key: `${group}-${runs.length}`,
+          group,
+          label: COLUMN_GROUPS.find((item) => item.key === group)?.label ?? group,
+          count: 1,
+        });
+      }
+    }
+    return runs;
+  });
   let diff = $derived(avgWr != null && otherAvgWr != null ? avgWr - otherAvgWr : null);
   let avgPower = $derived(teamAvgCombatPower(rows, powerCfg));
   let powerDiff = $derived(
@@ -37,8 +85,23 @@
   let padX = $derived(Math.max(2, 4 - Math.max(0, fontSize - 13) * 0.5));
   let nameMaxW = $derived(Math.round((110 * fontSize) / 11.5));
 
+  function isGroupStart(index: number): boolean {
+    return index === 0 || columnGroups[visibleCols[index - 1].key] !== columnGroups[visibleCols[index].key];
+  }
+
   function cellText(col: XvmColumn, row: XvmRow): string {
-    if (col.kind === 'power') return fmtInt(combatPower(row, powerCfg));
+    switch (col.kind) {
+      case 'tier':
+        return row.tier == null ? '-' : String(row.tier);
+      case 'ship_type':
+        return row.ship_type || '-';
+      case 'ship_name':
+        return row.ship_name || '-';
+      case 'player_name':
+        return row.player_name || '-';
+      case 'power':
+        return fmtInt(combatPower(row, powerCfg));
+    }
     const val = row[col.key] as Num;
     switch (col.kind) {
       case 'wr':
@@ -56,8 +119,8 @@
   function cellStyle(col: XvmColumn, row: XvmRow): string {
     if (col.kind === 'power') return combatPowerStyle(combatPower(row, powerCfg), powerCfg);
     const val = row[col.key] as Num;
-    if (col.kind === 'wr') return wrColorStyle(val);
-    if (col.kind === 'pr') return prColorStyle(val);
+    if (col.kind === 'wr') return wrColorStyle(val, colorSettings.current);
+    if (col.kind === 'pr') return prColorStyle(val, colorSettings.current);
     return '';
   }
 
@@ -80,13 +143,6 @@
     return '';
   }
 
-  function isGroupStart(col: XvmColumn): boolean {
-    return (
-      (col.group === 'power' && powerCols[0]?.key === col.key) ||
-      (col.group === 'ship' && shipCols[0]?.key === col.key) ||
-      (col.group === 'overall' && overallCols[0]?.key === col.key)
-    );
-  }
 </script>
 
 <div class="team" style="--pad-x:{padX}px; --name-max:{nameMaxW}px; font-size:{fontSize}px;">
@@ -113,6 +169,12 @@
           {/if}
         </span>
       {/if}
+      <span class="team-avg-pr">
+        チーム平均PR
+        <span class="avg-pr-value" style={prColorStyle(avgPr, colorSettings.current)}>
+          {fmtInt(avgPr)}
+        </span>
+      </span>
     </span>
   </div>
   {#if compText}
@@ -126,49 +188,53 @@
       <table>
         <thead>
           <tr class="group-row">
-            <th colspan="4"></th>
-            {#if powerCols.length > 0}
-              <th colspan={powerCols.length} class="group-head divider">戦闘力</th>
-            {/if}
-            {#if shipCols.length > 0}
-              <th colspan={shipCols.length} class="group-head divider">個艦</th>
-            {/if}
-            {#if overallCols.length > 0}
-              <th colspan={overallCols.length} class="group-head divider">全体</th>
-            {/if}
+            {#each groupRuns as group (group.key)}
+              <th class={`group-${group.group}`} colspan={group.count} title={group.label}>
+                {group.label}
+              </th>
+            {/each}
           </tr>
           <tr>
-            <th class="left">Tier</th>
-            <th class="left">艦種</th>
-            <th class="left">艦名</th>
-            <th class="left">プレイヤー名</th>
-            {#each visibleCols as col (col.key)}
-              <th class:divider={isGroupStart(col)} title={col.label}>{col.shortLabel}</th>
+            {#each visibleCols as col, index (col.key)}
+              <th
+                class:left={col.kind === 'tier' || col.kind === 'ship_type' || col.kind === 'ship_name' || col.kind === 'player_name'}
+                class:group-start={isGroupStart(index)}
+                title={col.label}
+              >
+                {col.shortLabel}
+              </th>
             {/each}
           </tr>
         </thead>
         <tbody>
           {#each rows as row, i (row.player_name + '-' + i)}
             <tr style={rowStyle(row)}>
-              <td class="left tier">{row.tier ?? '-'}</td>
-              <td class="left icon-cell">
-                <ShipTypeIcon shipType={row.ship_type} {team} {fontSize} />
-              </td>
-              <td class="left ship-name" title={row.ship_name}>{row.ship_name}</td>
-              <td class="left player-cell">
-                {#if row.is_self}<span class="self-star" title="自分">★</span>{/if}
-                <button
-                  class="player-link"
-                  title="{row.player_name} の個人戦績を表示"
-                  onclick={() => onPlayerClick(row.player_name)}
+              {#each visibleCols as col, index (col.key)}
+                <td
+                  class:left={col.kind === 'tier' || col.kind === 'ship_type' || col.kind === 'ship_name' || col.kind === 'player_name'}
+                  class:group-start={isGroupStart(index)}
+                  class:tier={col.kind === 'tier'}
+                  class:icon-cell={col.kind === 'ship_type'}
+                  class:ship-name={col.kind === 'ship_name'}
+                  class:player-cell={col.kind === 'player_name'}
+                  style={cellStyle(col, row)}
+                  title={col.kind === 'ship_name' ? row.ship_name : undefined}
                 >
-                  {row.player_name}
-                </button>
-                {#if row.hidden_profile}<span class="hidden-badge" title="戦績非公開プロフィール">非公開</span>{/if}
-              </td>
-              {#each visibleCols as col (col.key)}
-                <td class:divider={isGroupStart(col)} style={cellStyle(col, row)}>
-                  {cellText(col, row)}
+                  {#if col.kind === 'ship_type'}
+                    <ShipTypeIcon shipType={row.ship_type} {team} {fontSize} />
+                  {:else if col.kind === 'player_name'}
+                    {#if row.is_self}<span class="self-star" title="自分">★</span>{/if}
+                    <button
+                      class="player-link"
+                      title="{row.player_name} の個人戦績を表示"
+                      onclick={() => onPlayerClick(row.player_name)}
+                    >
+                      {row.player_name}
+                    </button>
+                    {#if row.hidden_profile}<span class="hidden-badge" title="戦績非公開プロフィール">非公開</span>{/if}
+                  {:else}
+                    {cellText(col, row)}
+                  {/if}
                 </td>
               {/each}
             </tr>
@@ -189,6 +255,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 10px;
+    flex-wrap: wrap;
     padding: 4px 2px;
     border-bottom: 2px solid var(--steel-line);
   }
@@ -203,6 +270,21 @@
 
   .team-avg-power {
     margin-left: 12px;
+  }
+
+  .team-avg-pr {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 12px;
+  }
+
+  .avg-pr-value {
+    display: inline-block;
+    min-width: 42px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    text-align: center;
   }
 
   .team-name {
@@ -220,10 +302,44 @@
   }
 
   .team-avg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
     font-size: 1.1em;
     color: #d7e2ec;
     font-variant-numeric: tabular-nums;
+  }
+
+  .group-row th {
+    text-align: center;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid var(--steel-line);
+    font-size: 0.78em;
+    letter-spacing: 0.04em;
     white-space: nowrap;
+  }
+
+  .group-row .group-identity {
+    color: var(--ink-dim);
+  }
+
+  .group-row .group-power {
+    color: var(--brass);
+  }
+
+  .group-row .group-ship {
+    color: var(--signal);
+  }
+
+  .group-row .group-overall {
+    color: #83b3d1;
+  }
+
+  .group-start {
+    border-left: 2px solid rgba(194, 161, 92, 0.65);
   }
 
   .composition {
@@ -250,23 +366,6 @@
 
   .left {
     text-align: left;
-  }
-
-  .group-row th {
-    border-bottom: none;
-    padding-bottom: 0;
-    padding-top: 5px;
-  }
-
-  .group-head {
-    text-align: center;
-    color: var(--brass);
-    font-size: 0.85em;
-    letter-spacing: 0.3em;
-  }
-
-  .divider {
-    border-left: 1px solid var(--steel-line);
   }
 
   .tier {
