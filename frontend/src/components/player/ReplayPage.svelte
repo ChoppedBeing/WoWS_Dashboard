@@ -150,7 +150,7 @@
     <p class="caption-note">
       リプレイ {fmtInt(data.total_scanned)} 件（最新順、最新{fmtInt(data.shown_count)}件を表示）。各行の「共有」でファイルをクリップボードにコピーできます。
     </p>
-    <div class="table-wrap replay-table-wrap">
+    <div class="table-wrap">
       <table class="data-table replay-table">
         <thead>
           <tr>
@@ -269,19 +269,11 @@
     word-break: break-all;
   }
 
-  .replay-table-wrap {
-    max-height: 600px;
-    overflow: auto;
-  }
-
   .replay-table {
     font-size: 12.5px;
   }
 
   .replay-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
     text-align: center;
   }
 

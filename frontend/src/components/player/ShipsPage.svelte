@@ -8,6 +8,7 @@
     fmtInt,
     fmtPct1,
     fmtSigned1,
+    getColorThresholdContext,
     prColorStyle,
     wrBandColor,
     wrColorStyle,
@@ -24,6 +25,7 @@
     refreshNonce: number;
   }
   let { nickname, mode, modeLabel, refreshNonce }: Props = $props();
+  const colorSettings = getColorThresholdContext();
 
   // 初期nonceの保持が目的（再取得判定用）
   // svelte-ignore state_referenced_locally
@@ -325,12 +327,12 @@
             <td class="center">T{row.tier}</td>
             <td class="left">{row.ship_type}</td>
             <td>{fmtInt(row.battles)}</td>
-            <td style={wrColorStyle(row.win_rate)}>
+            <td style={wrColorStyle(row.win_rate, colorSettings.current)}>
               {row.win_rate == null ? '-' : row.win_rate.toFixed(2)}
             </td>
-            <td style={prColorStyle(row.pr)}>{fmtInt(row.pr)}</td>
+            <td style={prColorStyle(row.pr, colorSettings.current)}>{fmtInt(row.pr)}</td>
             {#if showAdj}
-              <td style={prColorStyle(adjustedPr(row, adjK))}>{fmtInt(adjustedPr(row, adjK))}</td>
+              <td style={prColorStyle(adjustedPr(row, adjK), colorSettings.current)}>{fmtInt(adjustedPr(row, adjK))}</td>
             {/if}
             {#if showDmg}<td>{fmtInt(row.avg_dmg)}</td>{/if}
           </tr>
@@ -469,7 +471,7 @@
     {#if shownRows.length === 0}
       <div class="empty-note">条件に一致する艦艇がありません。絞り込みを見直してみてください。</div>
     {:else}
-      <div class="table-wrap main-table-wrap">
+      <div class="table-wrap">
         <table class="data-table selectable">
           <thead>
             <tr>
@@ -505,9 +507,9 @@
                       {row.ship_name}
                     </td>
                   {:else if col.key === 'pr'}
-                    <td style={prColorStyle(row.pr)}>{cellText(row, col.key)}</td>
+                    <td style={prColorStyle(row.pr, colorSettings.current)}>{cellText(row, col.key)}</td>
                   {:else if col.key === 'win_rate'}
-                    <td style={wrColorStyle(row.win_rate)}>{cellText(row, col.key)}</td>
+                    <td style={wrColorStyle(row.win_rate, colorSettings.current)}>{cellText(row, col.key)}</td>
                   {:else}
                     <td class={col.align === 'right' ? '' : col.align}>
                       {cellText(row, col.key)}
@@ -538,7 +540,7 @@
         </div>
         <div class="metric">
           <div class="metric-label">勝率</div>
-          <div class="metric-value" style={wrColorStyle(selectedRow.win_rate)}>
+          <div class="metric-value" style={wrColorStyle(selectedRow.win_rate, colorSettings.current)}>
             {selectedRow.win_rate == null ? '-' : `${selectedRow.win_rate.toFixed(2)}%`}
           </div>
           <div class="metric-sub" style={diffColorStyle(selectedRow.wr_diff_vs_server)}>
@@ -547,7 +549,7 @@
         </div>
         <div class="metric">
           <div class="metric-label">PR</div>
-          <div class="metric-value pr-value" style={prColorStyle(selectedRow.pr)}>
+          <div class="metric-value pr-value" style={prColorStyle(selectedRow.pr, colorSettings.current)}>
             {fmtInt(selectedRow.pr)}
           </div>
           {#if selectedRow.pr_rank}<div class="metric-sub">{selectedRow.pr_rank}</div>{/if}
@@ -690,10 +692,10 @@
                       <tr>
                         <td class="left">{m.stats.label}</td>
                         <td>{fmtInt(m.stats.battles)}</td>
-                        <td style={wrColorStyle(m.stats.win_rate)}>
+                        <td style={wrColorStyle(m.stats.win_rate, colorSettings.current)}>
                           {m.stats.win_rate == null ? '-' : m.stats.win_rate.toFixed(2)}
                         </td>
-                        <td style={prColorStyle(m.stats.pr)}>{fmtInt(m.stats.pr)}</td>
+                        <td style={prColorStyle(m.stats.pr, colorSettings.current)}>{fmtInt(m.stats.pr)}</td>
                         <td>{fmtInt(m.stats.avg_dmg)}</td>
                         <td>{fmt1(m.stats.surv_rate)}</td>
                       </tr>
@@ -744,7 +746,7 @@
                           1,
                           modeY(modeYDomain[0]) - modeY(Math.max(m.stats.win_rate, modeYDomain[0])),
                         )}
-                        fill={wrBandColor(m.stats.win_rate)}
+                        fill={wrBandColor(m.stats.win_rate, colorSettings.current)}
                         rx="2"
                       >
                         <title>{m.stats.label}: 勝率 {fmtPct1(m.stats.win_rate)}（{fmtInt(m.stats.battles)}戦）</title>
@@ -851,17 +853,6 @@
   .sort-ind {
     color: var(--brass);
     font-size: 10px;
-  }
-
-  .main-table-wrap {
-    max-height: 560px;
-    overflow: auto;
-  }
-
-  .main-table-wrap thead th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
   }
 
   .drill-metrics {

@@ -1,7 +1,15 @@
 <script lang="ts">
   import { getXvmHistory, putSettings, updateXvmPlayMode, updateXvmResult } from '../lib/api';
   import { linearScale, niceTicks, paddedDomain, tickLabel } from '../lib/charts';
-  import { diffColorStyle, fmt1, fmtInt, fmtPct1, wrBandColor, wrColorStyle } from '../lib/format';
+  import {
+    diffColorStyle,
+    fmt1,
+    fmtInt,
+    fmtPct1,
+    getColorThresholdContext,
+    wrBandColor,
+    wrColorStyle,
+  } from '../lib/format';
   import type { XvmHistoryData, XvmPlayModeFilter, XvmPlayModeValue } from '../lib/types';
   import {
     PLAY_MODE_EDIT_OPTIONS,
@@ -17,6 +25,7 @@
     autoResultState?: string;
   }
   let { autoResultState = '' }: Props = $props();
+  const colorSettings = getColorThresholdContext();
 
   let data = $state<XvmHistoryData | null>(null);
   let playMode = $state<XvmPlayModeFilter>('all');
@@ -593,7 +602,7 @@
     <div class="metric">
       {#if s.decided > 0}
         <div class="metric-label">勝敗記録済み実勝率</div>
-        <div class="metric-value" style={wrColorStyle(s.decided_win_rate)}>
+        <div class="metric-value" style={wrColorStyle(s.decided_win_rate, colorSettings.current)}>
           {fmtPct1(s.decided_win_rate)}
         </div>
         <div class="metric-sub">{fmtInt(s.wins)}勝 {fmtInt(s.losses)}敗</div>
@@ -631,14 +640,14 @@
       </div>
       <div class="metric">
         <div class="metric-label">味方戦闘力が高い時の実勝率</div>
-        <div class="metric-value" style={wrColorStyle(ps.advantage.win_rate)}>
+        <div class="metric-value" style={wrColorStyle(ps.advantage.win_rate, colorSettings.current)}>
           {fmtPct1(ps.advantage.win_rate)}
         </div>
         <div class="metric-sub">{fmtInt(ps.advantage.wins)}勝 {fmtInt(ps.advantage.losses)}敗</div>
       </div>
       <div class="metric">
         <div class="metric-label">敵戦闘力が高い時の実勝率</div>
-        <div class="metric-value" style={wrColorStyle(ps.disadvantage.win_rate)}>
+        <div class="metric-value" style={wrColorStyle(ps.disadvantage.win_rate, colorSettings.current)}>
           {fmtPct1(ps.disadvantage.win_rate)}
         </div>
         <div class="metric-sub">{fmtInt(ps.disadvantage.wins)}勝 {fmtInt(ps.disadvantage.losses)}敗</div>
@@ -881,7 +890,7 @@
                   <td>{fmtInt(m.wins)}</td>
                   <td>{fmtInt(m.losses)}</td>
                   <td>{fmtInt(m.draws)}</td>
-                  <td style={wrColorStyle(m.win_rate)}>{fmt1(m.win_rate)}</td>
+                  <td style={wrColorStyle(m.win_rate, colorSettings.current)}>{fmt1(m.win_rate)}</td>
                 </tr>
               {/each}
             </tbody>
@@ -931,7 +940,7 @@
                   y={y + 4}
                   width={Math.max(1, mapX(m.win_rate ?? 0) - mapX(0))}
                   height={MAP_CH.rowH - 9}
-                  fill={wrBandColor(m.win_rate)}
+                  fill={wrBandColor(m.win_rate, colorSettings.current)}
                   rx="2"
                 >
                   <title>{m.map_name}: 勝率 {fmtPct1(m.win_rate)}（{fmtInt(m.wins)}勝{fmtInt(m.losses)}敗{fmtInt(m.draws)}分 / {fmtInt(m.battles)}戦）</title>
@@ -1018,7 +1027,7 @@
                 {/each}
                 <td class="center heat-cell margin-cell" title={wd ? `${row.label}全体: ${fmtInt(wd.wins)}勝${fmtInt(wd.losses)}敗${fmtInt(wd.draws)}分 / ${fmtInt(wd.battles)}戦` : ''}>
                   {#if wd && wd.battles > 0}
-                    <div class="heat-wr" style={wrColorStyle(wd.win_rate)}>{fmt1(wd.win_rate)}%</div>
+                    <div class="heat-wr" style={wrColorStyle(wd.win_rate, colorSettings.current)}>{fmt1(wd.win_rate)}%</div>
                     <div class="heat-battles">{fmtInt(wd.battles)}戦</div>
                   {:else}
                     <div class="heat-empty">-</div>
@@ -1031,7 +1040,7 @@
               {#each data.hourly as h (h.label)}
                 <td class="center heat-cell margin-cell" title={`${h.label}全体: ${fmtInt(h.wins)}勝${fmtInt(h.losses)}敗${fmtInt(h.draws)}分 / ${fmtInt(h.battles)}戦`}>
                   {#if h.battles > 0}
-                    <div class="heat-wr" style={wrColorStyle(h.win_rate)}>{fmt1(h.win_rate)}%</div>
+                    <div class="heat-wr" style={wrColorStyle(h.win_rate, colorSettings.current)}>{fmt1(h.win_rate)}%</div>
                     <div class="heat-battles">{fmtInt(h.battles)}戦</div>
                   {:else}
                     <div class="heat-empty">-</div>

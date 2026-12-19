@@ -1,5 +1,14 @@
 <script lang="ts">
-  import { fmt2, fmtInt, fmtPct1, fmtShare, prColorStyle, wrColorStyle } from '../lib/format';
+  import {
+    fmt2,
+    fmtInt,
+    fmtPct1,
+    fmtShare,
+    getColorThresholdContext,
+    prColorStyle,
+    wrBandColor,
+    wrColorStyle,
+  } from '../lib/format';
   import type { Num, PerfTableRow } from '../lib/types';
 
   interface Props {
@@ -9,6 +18,7 @@
     showExtra?: boolean;
   }
   let { title, rows, showShare = false, showExtra = true }: Props = $props();
+  const colorSettings = getColorThresholdContext();
 
   // 勝率バーは 30〜70% スケール（50%基準線）。0〜100だと差が見えないため
   const BAR_MIN = 30;
@@ -21,12 +31,7 @@
   }
 
   function barColor(wr: Num): string {
-    if (wr == null) return '#7d8fa1';
-    if (wr >= 55) return '#7fb6c9';
-    if (wr >= 52) return '#7fb98e';
-    if (wr >= 48) return '#d3b06a';
-    if (wr >= 45) return '#cf8a52';
-    return '#cf6b5e';
+    return wrBandColor(wr, colorSettings.current);
   }
 </script>
 
@@ -58,7 +63,7 @@
               <td>{fmtInt(row.battles)}</td>
               {#if showShare}<td>{fmtShare(row.share)}</td>{/if}
               <td class="wr-cell">
-                <span class="wr-value" style={wrColorStyle(row.win_rate)}>{fmtPct1(row.win_rate)}</span>
+                <span class="wr-value" style={wrColorStyle(row.win_rate, colorSettings.current)}>{fmtPct1(row.win_rate)}</span>
                 <span class="bar-track" aria-hidden="true">
                   <span class="bar-baseline"></span>
                   {#if row.win_rate != null}
@@ -71,7 +76,7 @@
                   {/if}
                 </span>
               </td>
-              <td class="pr-cell" style={prColorStyle(row.pr)}>{fmtInt(row.pr)}</td>
+              <td class="pr-cell" style={prColorStyle(row.pr, colorSettings.current)}>{fmtInt(row.pr)}</td>
               {#if showExtra}
                 <td>{fmtInt(row.avg_dmg)}</td>
                 <td>{fmt2(row.kd)}</td>

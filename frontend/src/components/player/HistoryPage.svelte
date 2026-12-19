@@ -8,6 +8,7 @@
     fmtInt,
     fmtPct1,
     fmtSignedInt,
+    getColorThresholdContext,
     prColorStyle,
     wrColorStyle,
   } from '../../lib/format';
@@ -22,6 +23,7 @@
     refreshNonce: number;
   }
   let { nickname, mode, refreshNonce }: Props = $props();
+  const colorSettings = getColorThresholdContext();
 
   // 初期nonceの保持が目的（再取得判定用）
   // svelte-ignore state_referenced_locally
@@ -164,14 +166,14 @@
         </div>
         <div class="metric">
           <div class="metric-label">直近区間の勝率</div>
-          <div class="metric-value" style={wrColorStyle(latest.win_rate)}>
+          <div class="metric-value" style={wrColorStyle(latest.win_rate, colorSettings.current)}>
             {latest.win_rate == null ? '-' : `${latest.win_rate.toFixed(2)}%`}
           </div>
           <div class="metric-sub">{fmtInt(latest.wins)}勝 / {fmtInt(latest.battles)}戦</div>
         </div>
         <div class="metric">
           <div class="metric-label">直近区間のPR</div>
-          <div class="metric-value" style={latest.pr != null ? prColorStyle(latest.pr) : ''}>
+          <div class="metric-value" style={latest.pr != null ? prColorStyle(latest.pr, colorSettings.current) : ''}>
             {fmtInt(latest.pr)}
           </div>
         </div>
@@ -298,10 +300,10 @@
               <td class="left">{interval.to_at}</td>
               <td>{fmtInt(interval.battles)}</td>
               <td>{fmtInt(interval.wins)}</td>
-              <td style={wrColorStyle(interval.win_rate)}>
+              <td style={wrColorStyle(interval.win_rate, colorSettings.current)}>
                 {interval.win_rate == null ? '-' : interval.win_rate.toFixed(2)}
               </td>
-              <td style={interval.pr != null ? prColorStyle(interval.pr) : ''}>
+              <td style={interval.pr != null ? prColorStyle(interval.pr, colorSettings.current) : ''}>
                 {fmtInt(interval.pr)}
               </td>
               <td>{fmtInt(interval.avg_dmg)}</td>
@@ -373,7 +375,7 @@
             <tr>
               <td class="left">{snap.captured_at}</td>
               <td>{fmtInt(snap.battles)}</td>
-              <td style={wrColorStyle(snap.win_rate)}>
+              <td style={wrColorStyle(snap.win_rate, colorSettings.current)}>
                 {snap.win_rate == null ? '-' : snap.win_rate.toFixed(2)}
               </td>
               <td>{fmtInt(snap.avg_dmg)}</td>
@@ -412,7 +414,7 @@
         </div>
         <div class="metric">
           <div class="metric-label">区間勝率</div>
-          <div class="metric-value" style={wrColorStyle(summary.win_rate)}>
+          <div class="metric-value" style={wrColorStyle(summary.win_rate, colorSettings.current)}>
             {summary.win_rate == null ? '-' : `${summary.win_rate.toFixed(2)}%`}
           </div>
           <div class="metric-sub">{fmtInt(summary.wins)}勝 / {fmtInt(summary.battles)}戦</div>
@@ -423,7 +425,7 @@
         </div>
         <div class="metric">
           <div class="metric-label">区間PR（戦闘数加重）</div>
-          <div class="metric-value" style={summary.pr != null ? prColorStyle(summary.pr) : ''}>
+          <div class="metric-value" style={summary.pr != null ? prColorStyle(summary.pr, colorSettings.current) : ''}>
             {fmtInt(summary.pr)}
           </div>
         </div>
@@ -456,12 +458,12 @@
                 <td class="left">{row.ship_type}</td>
                 <td>{fmtInt(row.battles)}</td>
                 <td>{fmtInt(row.wins)}</td>
-                <td style={wrColorStyle(row.win_rate)}>
+                <td style={wrColorStyle(row.win_rate, colorSettings.current)}>
                   {row.win_rate == null ? '-' : row.win_rate.toFixed(2)}
                 </td>
                 <td>{fmtInt(row.avg_dmg)}</td>
                 <td>{fmt2(row.avg_frags)}</td>
-                <td style={row.pr != null ? prColorStyle(row.pr) : ''}>{fmtInt(row.pr)}</td>
+                <td style={row.pr != null ? prColorStyle(row.pr, colorSettings.current) : ''}>{fmtInt(row.pr)}</td>
                 <td>{fmtInt(row.cumulative_pr)}</td>
                 <td style={diffColorStyle(row.pr_diff)}>{fmtSignedInt(row.pr_diff)}</td>
               </tr>

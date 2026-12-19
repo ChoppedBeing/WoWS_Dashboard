@@ -152,6 +152,7 @@ export interface XvmData {
 }
 
 export type LayoutMode = 'split' | 'xvm' | 'player';
+export type PanelOrientation = 'vertical' | 'horizontal';
 
 export type PlayerPage = 'overview' | 'style' | 'correlation' | 'ships' | 'history' | 'replay';
 
