@@ -16,17 +16,8 @@
     rows: PerfTableRow[];
     showShare?: boolean;
     showExtra?: boolean;
-    actionLabel?: string;
-    onAction?: () => void;
   }
-  let {
-    title,
-    rows,
-    showShare = false,
-    showExtra = true,
-    actionLabel,
-    onAction,
-  }: Props = $props();
+  let { title, rows, showShare = false, showExtra = true }: Props = $props();
   const colorSettings = getColorThresholdContext();
 
   // 勝率バーは 30〜70% スケール（50%基準線）。0〜100だと差が見えないため
@@ -45,12 +36,7 @@
 </script>
 
 <div class="perf">
-  <div class="perf-heading">
-    <h3>{title}</h3>
-    {#if actionLabel && onAction}
-      <button class="btn tier-settings" type="button" onclick={onAction}>{actionLabel}</button>
-    {/if}
-  </div>
+  <h3>{title}</h3>
   {#if rows.length === 0}
     <p class="muted empty">データがありません。</p>
   {:else}
@@ -71,7 +57,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each rows as row, index (`${row.label}-${index}`)}
+          {#each rows as row (row.label)}
             <tr>
               <td class="left label">{row.label}</td>
               <td>{fmtInt(row.battles)}</td>
@@ -118,27 +104,12 @@
   }
 
   h3 {
-    margin: 0;
+    margin: 0 0 8px;
     font-size: 14px;
     letter-spacing: 0.04em;
     color: var(--ink);
     border-left: 3px solid var(--brass);
     padding-left: 7px;
-  }
-
-  .perf-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 8px;
-  }
-
-  .tier-settings {
-    flex: none;
-    min-height: 28px;
-    padding: 3px 8px;
-    font-size: 11.5px;
   }
 
   .empty {

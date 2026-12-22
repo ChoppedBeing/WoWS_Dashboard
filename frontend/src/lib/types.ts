@@ -168,12 +168,6 @@ export interface PerfTableRow {
   surv_rate?: Num;
 }
 
-export interface TierGroup {
-  id: string;
-  name: string;
-  tiers: number[];
-}
-
 // ---- 個人戦績 各ページ（API_CONTRACT.md 準拠） ----
 
 /** 個人戦績系API共通ヘッダ */
