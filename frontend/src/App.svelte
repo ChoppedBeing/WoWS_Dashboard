@@ -29,12 +29,14 @@
     normalizeColorThresholds,
     type ColorThresholds,
   } from './lib/format';
+  import { normalizeTierGroups } from './lib/tierGroups';
   import type {
     LayoutMode,
     PanelOrientation,
     PlayerData,
     PlayerPage,
     Settings,
+    TierGroup,
     XvmData,
   } from './lib/types';
 
@@ -53,6 +55,7 @@
     columnGroups?: ColumnGroups;
     visibility?: ColumnVisibility;
     colorThresholds?: ColorThresholds;
+    tierGroups?: TierGroup[];
   }
 
   function loadPersisted(): PersistedUi {
@@ -112,6 +115,7 @@
   let visibility = $state<ColumnVisibility>(normalizeColumnVisibility(persisted.visibility));
   let columnOrder = $state<XvmColumnKey[]>(normalizeColumnOrder(persisted.columnOrder));
   let columnGroups = $state<ColumnGroups>(normalizeColumnGroups(persisted.columnGroups));
+  let tierGroups = $state<TierGroup[]>(normalizeTierGroups(persisted.tierGroups));
   let fontSize = $state(13);
   let customizing = $state(false);
 
@@ -145,6 +149,7 @@
       columnGroups,
       visibility,
       colorThresholds: colorSettings.current,
+      tierGroups,
     };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(ui));
@@ -304,6 +309,7 @@
     visibility = defaultColumnVisibility();
     columnOrder = normalizeColumnOrder(null);
     columnGroups = defaultColumnGroups();
+    tierGroups = [];
     changeColorThresholds(DEFAULT_COLOR_THRESHOLDS);
   }
 
@@ -392,6 +398,7 @@
         {visibility}
         {columnOrder}
         {columnGroups}
+        {tierGroups}
         onLayoutChange={(value) => (layout = value)}
         onOrientationChange={(value) => (orientation = value)}
         onRatioChange={changeRatio}
@@ -399,6 +406,7 @@
         onColumnOrderChange={(value) => (columnOrder = normalizeColumnOrder(value))}
         onColumnGroupChange={(key, group) =>
           (columnGroups = { ...columnGroups, [key]: group })}
+        onTierGroupsChange={(value) => (tierGroups = value)}
         onReset={resetCustomization}
       />
     </main>
@@ -456,6 +464,8 @@
             onPlayerSelect={selectPlayer}
             favorites={settings.favorite_players}
             onFavoritesChange={saveFavorites}
+            {tierGroups}
+            onCustomizeTierGroups={() => (customizing = true)}
           />
         </div>
       {/if}
