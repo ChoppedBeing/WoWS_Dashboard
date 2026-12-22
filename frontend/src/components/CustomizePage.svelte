@@ -7,7 +7,8 @@
     type ColumnVisibility,
     type XvmColumnKey,
   } from '../lib/columns';
-  import type { LayoutMode, PanelOrientation } from '../lib/types';
+  import { SUPPORTED_TIER_NUMBERS } from '../lib/tierGroups';
+  import type { LayoutMode, PanelOrientation, TierGroup } from '../lib/types';
 
   interface Props {
     layout: LayoutMode;
@@ -16,12 +17,14 @@
     visibility: ColumnVisibility;
     columnOrder: XvmColumnKey[];
     columnGroups: ColumnGroups;
+    tierGroups: TierGroup[];
     onLayoutChange: (layout: LayoutMode) => void;
     onOrientationChange: (orientation: PanelOrientation) => void;
     onRatioChange: (ratio: number) => void;
     onVisibilityChange: (visibility: ColumnVisibility) => void;
     onColumnOrderChange: (order: XvmColumnKey[]) => void;
     onColumnGroupChange: (key: XvmColumnKey, group: ColumnGroupKey) => void;
+    onTierGroupsChange: (groups: TierGroup[]) => void;
     onReset: () => void;
   }
 
@@ -32,12 +35,14 @@
     visibility,
     columnOrder,
     columnGroups,
+    tierGroups,
     onLayoutChange,
     onOrientationChange,
     onRatioChange,
     onVisibilityChange,
     onColumnOrderChange,
     onColumnGroupChange,
+    onTierGroupsChange,
     onReset,
   }: Props = $props();
 
@@ -55,6 +60,54 @@
   let visibleCount = $derived(XVM_COLUMNS.filter((column) => visibility[column.key]).length);
   let draggedColumn = $state<XvmColumnKey | null>(null);
   let confirmReset = $state(false);
+  let groupIdSequence = 0;
+
+  function addTierGroup() {
+    if (tierGroups.length >= SUPPORTED_TIER_NUMBERS.length) return;
+    groupIdSequence += 1;
+    onTierGroupsChange([
+      ...tierGroups,
+      {
+        id: `tier-group-${Date.now()}-${groupIdSequence}`,
+        name: `グループ ${tierGroups.length + 1}`,
+        tiers: [],
+      },
+    ]);
+  }
+
+  function updateTierGroup(id: string, update: Partial<TierGroup>) {
+    onTierGroupsChange(
+      tierGroups.map((group) => (group.id === id ? { ...group, ...update } : group)),
+    );
+  }
+
+  function tierOwner(tier: number, currentGroupId: string): TierGroup | undefined {
+    return tierGroups.find(
+      (group) => group.id !== currentGroupId && group.tiers.includes(tier),
+    );
+  }
+
+  function toggleTier(groupId: string, tier: number, checked: boolean) {
+    const group = tierGroups.find((item) => item.id === groupId);
+    if (!group || (checked && tierOwner(tier, groupId))) return;
+    const tiers = checked
+      ? [...group.tiers, tier].sort((a, b) => a - b)
+      : group.tiers.filter((value) => value !== tier);
+    updateTierGroup(groupId, { tiers });
+  }
+
+  function moveTierGroup(id: string, offset: -1 | 1) {
+    const index = tierGroups.findIndex((group) => group.id === id);
+    const target = index + offset;
+    if (index < 0 || target < 0 || target >= tierGroups.length) return;
+    const next = [...tierGroups];
+    [next[index], next[target]] = [next[target], next[index]];
+    onTierGroupsChange(next);
+  }
+
+  function removeTierGroup(id: string) {
+    onTierGroupsChange(tierGroups.filter((group) => group.id !== id));
+  }
 
   function toggleColumn(key: XvmColumnKey, checked: boolean) {
     if (!checked && visibleCount <= 1) return;
@@ -105,7 +158,7 @@
   <div class="page-heading">
     <div>
       <h1 id="customize-title">UI設定</h1>
-      <p class="muted">画面の表示方法とXVM表を調整します。変更はこのアプリ環境に保存されます。</p>
+      <p class="muted">画面の表示方法、XVM表、Tier別パフォーマンスを調整します。変更はこのアプリ環境に保存されます。</p>
     </div>
     <button class="btn" type="button" onclick={() => (confirmReset = true)}>
       UI設定を初期状態に戻す
@@ -236,6 +289,94 @@
       {/each}
     </ol>
   </section>
+
+  <section class="card settings-section" aria-labelledby="tier-groups-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="tier-groups-title" class="section-title">Tier別パフォーマンスのグループ</h2>
+        <p class="caption-note">
+          Tierを好きな組み合わせでまとめられます。戦闘数・割合は合算し、勝率・PRは戦闘数で加重平均します。未割り当てのTierは個別表示のまま、変更は自動で保存されます。
+        </p>
+      </div>
+      <button
+        class="btn"
+        type="button"
+        onclick={addTierGroup}
+        disabled={tierGroups.length >= SUPPORTED_TIER_NUMBERS.length}
+      >グループを追加</button>
+    </div>
+    {#if tierGroups.length === 0}
+      <p class="muted empty-groups">まだグループはありません。個別表示のまま使う場合は設定不要です。</p>
+    {:else}
+      <ol class="tier-group-list">
+        {#each tierGroups as group, index (group.id)}
+          <li class="tier-group-card">
+            <div class="tier-group-heading">
+              <label class="group-name-field">
+                グループ名
+                <input
+                  type="text"
+                  maxlength="32"
+                  placeholder="例: 高Tier"
+                  value={group.name}
+                  oninput={(event) =>
+                    updateTierGroup(group.id, { name: event.currentTarget.value })}
+                />
+              </label>
+              <div class="move-actions">
+                <button
+                  class="btn move-btn"
+                  type="button"
+                  aria-label={`${group.name}を上へ移動`}
+                  title="上へ移動"
+                  disabled={index === 0}
+                  onclick={() => moveTierGroup(group.id, -1)}
+                >↑</button>
+                <button
+                  class="btn move-btn"
+                  type="button"
+                  aria-label={`${group.name}を下へ移動`}
+                  title="下へ移動"
+                  disabled={index === tierGroups.length - 1}
+                  onclick={() => moveTierGroup(group.id, 1)}
+                >↓</button>
+                <button
+                  class="btn btn-danger move-btn"
+                  type="button"
+                  aria-label={`${group.name}を削除`}
+                  title="グループを削除"
+                  onclick={() => removeTierGroup(group.id)}
+                >×</button>
+              </div>
+            </div>
+            <fieldset class="tier-options">
+              <legend>含めるTier</legend>
+              {#each SUPPORTED_TIER_NUMBERS as tier (tier)}
+                {@const owner = tierOwner(tier, group.id)}
+                <label
+                  class="tier-option"
+                  class:selected={group.tiers.includes(tier)}
+                  class:unavailable={owner != null}
+                >
+                  <input
+                    type="checkbox"
+                    checked={group.tiers.includes(tier)}
+                    disabled={owner != null}
+                    onchange={(event) =>
+                      toggleTier(group.id, tier, event.currentTarget.checked)}
+                  />
+                  <span>T{tier}</span>
+                  {#if owner}
+                    <span class="assignment-note">({owner.name})</span>
+                  {/if}
+                </label>
+              {/each}
+            </fieldset>
+          </li>
+        {/each}
+      </ol>
+    {/if}
+  </section>
 </section>
 
 {#if confirmReset}
@@ -249,7 +390,7 @@
     <div class="reset-dialog" role="alertdialog" aria-modal="true" aria-labelledby="reset-title">
       <h2 id="reset-title">UI設定を初期化しますか？</h2>
       <p>
-        レイアウト、列の表示・順序・グループ、比率、自動調整、勝率・PRの色設定を既定値に戻します。この操作は取り消せません。
+        レイアウト、列の表示・順序・グループ、Tier別パフォーマンスのグループ、比率、自動調整、勝率・PRの色設定を既定値に戻します。この操作は取り消せません。
       </p>
       <div class="reset-actions">
         <button class="btn" type="button" onclick={() => (confirmReset = false)}>キャンセル</button>
@@ -325,6 +466,99 @@
 
   .settings-section + .settings-section {
     margin-top: 16px;
+  }
+
+  .section-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .section-heading .caption-note {
+    margin: 6px 0 0;
+  }
+
+  .empty-groups {
+    margin: 12px 0 2px;
+  }
+
+  .tier-group-list {
+    display: grid;
+    gap: 10px;
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+  }
+
+  .tier-group-card {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--steel-line);
+    border-radius: 4px;
+    background: var(--hull);
+  }
+
+  .tier-group-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .group-name-field {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 420px;
+    color: var(--ink-dim);
+    font-size: 12.5px;
+  }
+
+  .tier-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 10px 10px;
+    border: 1px solid var(--steel-line);
+    border-radius: 4px;
+  }
+
+  .tier-options legend {
+    padding: 0 5px;
+    color: var(--ink-dim);
+    font-size: 11.5px;
+  }
+
+  .tier-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 30px;
+    padding: 3px 7px;
+    border: 1px solid var(--steel-line);
+    border-radius: 3px;
+    color: var(--ink-dim);
+    cursor: pointer;
+    font-size: 12px;
+  }
+
+  .tier-option.selected {
+    border-color: var(--brass);
+    color: var(--ink);
+  }
+
+  .tier-option.unavailable {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .assignment-note {
+    font-size: 10px;
   }
 
   .layout-options {
@@ -440,6 +674,16 @@
 
     .page-heading {
       flex-direction: column;
+    }
+
+    .section-heading,
+    .tier-group-heading {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .group-name-field {
+      max-width: none;
     }
   }
 </style>

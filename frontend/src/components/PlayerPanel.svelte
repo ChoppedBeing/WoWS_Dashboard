@@ -16,7 +16,9 @@
     PlayerData,
     PlayerPage,
     SearchResult,
+    TierGroup,
   } from '../lib/types';
+  import { buildTierPerformanceRows } from '../lib/tierGroups';
   import PerfTable from './PerfTable.svelte';
   import CorrelationPage from './player/CorrelationPage.svelte';
   import HistoryPage from './player/HistoryPage.svelte';
@@ -43,6 +45,8 @@
     onPlayerSelect: (nickname: string) => void;
     favorites: string[];
     onFavoritesChange: (favorites: string[]) => void;
+    tierGroups: TierGroup[];
+    onCustomizeTierGroups: () => void;
   }
   let {
     data,
@@ -61,6 +65,8 @@
     onPlayerSelect,
     favorites,
     onFavoritesChange,
+    tierGroups,
+    onCustomizeTierGroups,
   }: Props = $props();
   const colorSettings = getColorThresholdContext();
 
@@ -145,13 +151,7 @@
   }
 
   let tierRows = $derived<PerfTableRow[]>(
-    (data?.tiers ?? []).map((t) => ({
-      label: t.tier_label,
-      battles: t.battles,
-      share: t.share,
-      win_rate: t.win_rate,
-      pr: t.pr,
-    })),
+    buildTierPerformanceRows(data?.tiers ?? [], tierGroups),
   );
 </script>
 
@@ -340,7 +340,14 @@
           <PerfTable title="ソロ vs 分艦隊" rows={data.solo_div ?? []} />
         </div>
         <div class="perf-col">
-          <PerfTable title="Tier別パフォーマンス" rows={tierRows} showShare showExtra={false} />
+          <PerfTable
+            title="Tier別パフォーマンス"
+            rows={tierRows}
+            showShare
+            showExtra={false}
+            actionLabel="グループ設定"
+            onAction={onCustomizeTierGroups}
+          />
         </div>
       </div>
     {/if}
