@@ -96,6 +96,7 @@
     xvm_height_ratio: 0.55,
     last_nickname: '',
     auto_save_snapshot_on_fetch: false,
+    shutdown_server_on_close: true,
     wows_toolkit_path: '',
     xvm_exclude_unknown: false,
     favorite_players: [],
@@ -362,7 +363,9 @@
   });
 </script>
 
-<svelte:window onpagehide={shutdownServerOnPageExit} />
+<svelte:window
+  onpagehide={() => shutdownServerOnPageExit(settings.shutdown_server_on_close)}
+/>
 
 <div class="app">
   <Toolbar

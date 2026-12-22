@@ -58,6 +58,7 @@
   let formToolkitPath = $state('');
   let formDemo = $state(false);
   let formAutoSave = $state(false);
+  let formShutdownServerOnClose = $state(true);
   let formPower = $state<CombatPowerSettings>({ ...DEFAULT_COMBAT_POWER });
   let formColorThresholds = $state<ColorThresholds>(normalizeColorThresholds(DEFAULT_COLOR_THRESHOLDS));
   let saving = $state(false);
@@ -97,6 +98,7 @@
       formToolkitPath = settings.wows_toolkit_path ?? '';
       formDemo = settings.demo_mode ?? false;
       formAutoSave = settings.auto_save_snapshot_on_fetch ?? false;
+      formShutdownServerOnClose = settings.shutdown_server_on_close ?? true;
       formPower = normalizeCombatPower(settings.combat_power);
       formColorThresholds = normalizeColorThresholds(colorThresholds);
     }
@@ -125,6 +127,7 @@
         wows_toolkit_path: formToolkitPath.trim(),
         demo_mode: formDemo,
         auto_save_snapshot_on_fetch: formAutoSave,
+        shutdown_server_on_close: formShutdownServerOnClose,
         combat_power: normalizeCombatPower(formPower),
       });
       savedNote = '保存しました';
@@ -275,6 +278,13 @@
             </label>
             <p class="field-note">
               個人戦績の取得時にプレイヤーごとに1日1回まで保存し、アプリ終了時にも保存を試みます。
+            </p>
+            <label class="check-field">
+              <input type="checkbox" bind:checked={formShutdownServerOnClose} />
+              ウィンドウを閉じたらサーバーも終了する
+            </label>
+            <p class="field-note">
+              OFFにするとサーバーがバックグラウンドに残ります。通常モードでApplication IDを設定済みならゲーム監視や勝敗確認を続けます。再度起動すると既存のサーバーに接続します。「終了」ボタンは設定にかかわらずサーバーを停止します。
             </p>
           {:else if settingsTab === 'power'}
             <div class="power-reset-row">

@@ -212,6 +212,9 @@ def _settings_payload(cfg: Dict[str, Any]) -> Dict[str, Any]:
         "auto_save_snapshot_on_fetch": bool(
             cfg.get("auto_save_snapshot_on_fetch", False)
         ),
+        "shutdown_server_on_close": bool(
+            cfg.get("shutdown_server_on_close", True)
+        ),
         "wows_toolkit_path": str(cfg.get("wows_toolkit_path", "") or ""),
         "xvm_exclude_unknown": bool(cfg.get("xvm_exclude_unknown", False)),
         "favorite_players": _sanitize_favorites(cfg.get("favorite_players")),
@@ -405,7 +408,7 @@ async def put_settings(request: Request) -> Dict[str, Any]:
                 )
             updates[key] = region
         elif key in ("demo_mode", "auto_save_snapshot_on_fetch",
-                     "xvm_exclude_unknown"):
+                     "shutdown_server_on_close", "xvm_exclude_unknown"):
             if not isinstance(value, bool):
                 raise HTTPException(
                     status_code=400, detail=f"{key} は true / false で指定してください。"

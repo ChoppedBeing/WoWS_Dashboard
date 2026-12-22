@@ -246,8 +246,8 @@ export function shutdownServer(): Promise<{ ok: boolean; message?: string }> {
   });
 }
 
-export function shutdownServerOnPageExit(): void {
-  if (shutdownRequested) return;
+export function shutdownServerOnPageExit(shutdownOnClose: boolean): void {
+  if (!shutdownOnClose || shutdownRequested) return;
 
   const requestShutdown = (token: string) => {
     if (shutdownRequested) return;

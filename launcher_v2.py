@@ -10,8 +10,8 @@ server.py（FastAPI）を子プロセスでバックグラウンド起動し、�
 - ブラウザプロファイル: %LOCALAPPDATA%\\WoWsDashboard\\browser-profile-v2-{kind}
   （LOCALAPPDATA が無ければこのフォルダ内の .browser-profile-v2-{kind}）
   現行版の browser-profile-{kind} とは分ける
-- 終了は画面の終了ボタン、または専用ウィンドウを閉じて行う。
-  ウィンドウ終了時はページからサーバーへ終了要求を送る
+- 終了ボタンは常にサーバーを停止する。専用ウィンドウを閉じたときに
+  停止するかは設定で選べる（既定では停止）。
 
 通常は run_v2.bat から起動される（.venv-v2 の python が使われる）。
 デバッグ用に --no-browser で窓を開かずサーバーだけ起動できる。
