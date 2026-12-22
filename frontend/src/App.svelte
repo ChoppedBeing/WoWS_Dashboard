@@ -96,7 +96,7 @@
     xvm_height_ratio: 0.55,
     last_nickname: '',
     auto_save_snapshot_on_fetch: false,
-    shutdown_server_on_close: true,
+    shutdown_server_on_close: false,
     wows_toolkit_path: '',
     xvm_exclude_unknown: false,
     favorite_players: [],

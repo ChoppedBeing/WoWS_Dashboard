@@ -48,7 +48,7 @@ def test_settings_with_token(client, token):
     assert res.status_code == 200
     assert res.json()["application_id"] == "TEST-SECRET-ID"
     assert res.json()["demo_mode"] is True
-    assert res.json()["shutdown_server_on_close"] is True
+    assert res.json()["shutdown_server_on_close"] is False
 
 
 def test_external_origin_rejected_even_with_token(client, token):
@@ -68,12 +68,12 @@ def test_put_settings_requires_token_and_works_with_it(client, token):
     assert client.put("/api/settings", json={"xvm_font_size": 14}).status_code == 403
     res = client.put(
         "/api/settings",
-        json={"xvm_font_size": 14, "shutdown_server_on_close": False},
+        json={"xvm_font_size": 14, "shutdown_server_on_close": True},
         headers=auth(token),
     )
     assert res.status_code == 200
     assert res.json()["xvm_font_size"] == 14.0
-    assert res.json()["shutdown_server_on_close"] is False
+    assert res.json()["shutdown_server_on_close"] is True
     assert client.put(
         "/api/settings",
         json={"shutdown_server_on_close": "false"},

@@ -58,7 +58,7 @@
   let formToolkitPath = $state('');
   let formDemo = $state(false);
   let formAutoSave = $state(false);
-  let formShutdownServerOnClose = $state(true);
+  let formShutdownServerOnClose = $state(false);
   let formPower = $state<CombatPowerSettings>({ ...DEFAULT_COMBAT_POWER });
   let formColorThresholds = $state<ColorThresholds>(normalizeColorThresholds(DEFAULT_COLOR_THRESHOLDS));
   let saving = $state(false);
@@ -98,7 +98,7 @@
       formToolkitPath = settings.wows_toolkit_path ?? '';
       formDemo = settings.demo_mode ?? false;
       formAutoSave = settings.auto_save_snapshot_on_fetch ?? false;
-      formShutdownServerOnClose = settings.shutdown_server_on_close ?? true;
+      formShutdownServerOnClose = settings.shutdown_server_on_close ?? false;
       formPower = normalizeCombatPower(settings.combat_power);
       formColorThresholds = normalizeColorThresholds(colorThresholds);
     }
@@ -284,7 +284,7 @@
               ウィンドウを閉じたらサーバーも終了する
             </label>
             <p class="field-note">
-              OFFにするとサーバーがバックグラウンドに残ります。通常モードでApplication IDを設定済みならゲーム監視や勝敗確認を続けます。再度起動すると既存のサーバーに接続します。「終了」ボタンは設定にかかわらずサーバーを停止します。
+              OFFなら、ウィンドウを閉じてもサーバーは右下の通知領域に常駐し、通常モードでApplication IDを設定済みならゲーム監視や勝敗確認を続けます。ONなら、ウィンドウを閉じたときにサーバーも終了します。「終了」ボタンまたは通知領域のメニューからも停止できます。
             </p>
           {:else if settingsTab === 'power'}
             <div class="power-reset-row">
